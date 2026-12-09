@@ -1,23 +1,28 @@
 {
   "name": "airbnb",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "app.js",
   "scripts": {
+    "start": "node app.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
-  "author": "",
+  "author": "Sanskar Patil",
   "license": "ISC",
-  "description": "",
+  "description": "Airbnb-style hotel booking web app built with Node.js, Express, MongoDB and EJS",
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "connect-flash": "^0.1.1",
+    "connect-mongo": "^6.0.0",
     "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.10",
     "ejs": "^6.0.1",
     "ejs-mate": "^4.0.0",
     "express": "^5.2.1",
     "express-session": "^1.19.0",
     "joi": "^18.2.9",
-    "mate": "^0.21.0",
     "method-override": "^3.0.0",
     "mongoose": "^9.9.3",
     "passport": "^0.7.0",
