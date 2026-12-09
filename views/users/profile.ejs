@@ -1,0 +1,31 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="row mt-4">
+    <div class="col-md-6 offset-md-3">
+        <div class="card shadow-sm text-center p-4">
+            <div class="wl-avatar wl-avatar-lg mx-auto mb-3">
+                <%= currUser.username.charAt(0).toUpperCase() %>
+            </div>
+            <h3 class="mb-1"><%= currUser.username %></h3>
+            <p class="text-muted mb-2"><%= currUser.email %></p>
+            <p>
+                <% if (currUser.role === "host") { %>
+                    <span class="badge bg-danger">Host</span>
+                <% } else { %>
+                    <span class="badge bg-dark">Guest</span>
+                <% } %>
+            </p>
+
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <% if (currUser.role === "host") { %>
+                    <a href="/host/dashboard" class="btn btn-danger">Host dashboard</a>
+                    <a href="/listings/new" class="btn btn-outline-secondary">Add new listing</a>
+                <% } else { %>
+                    <a href="/my-bookings" class="btn btn-danger">My bookings</a>
+                    <a href="/listings" class="btn btn-outline-secondary">Explore stays</a>
+                <% } %>
+                <a href="/logout" class="btn btn-outline-dark">Log out</a>
+            </div>
+        </div>
+    </div>
+</div>

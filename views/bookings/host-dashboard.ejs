@@ -1,0 +1,81 @@
+<% layout("/layouts/boilerplate") %>
+<%
+  const badge = { pending: "warning text-dark", confirmed: "success", declined: "danger", cancelled: "secondary" };
+  const pending = bookings.filter((b) => b.status === "pending").length;
+  const confirmed = bookings.filter((b) => b.status === "confirmed").length;
+%>
+
+<div class="mt-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h2 class="m-0">Host dashboard</h2>
+        <a href="/listings/new" class="btn btn-danger">+ Add new listing</a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-4"><div class="booking-card text-center"><div class="fs-3 fw-bold"><%= listings.length %></div><div class="text-muted">Listings</div></div></div>
+        <div class="col-4"><div class="booking-card text-center"><div class="fs-3 fw-bold"><%= pending %></div><div class="text-muted">Pending requests</div></div></div>
+        <div class="col-4"><div class="booking-card text-center"><div class="fs-3 fw-bold"><%= confirmed %></div><div class="text-muted">Confirmed</div></div></div>
+    </div>
+
+    <h4>Booking requests</h4>
+    <% if (bookings.length === 0) { %>
+        <p class="text-muted">No booking requests yet. They'll show up here, and you'll get a notification.</p>
+    <% } else { %>
+        <div class="table-responsive mb-4">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>Listing</th>
+                        <th>Guest</th>
+                        <th>Dates</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (let b of bookings) { %>
+                        <tr>
+                            <td><%= b.listing ? b.listing.title : "Removed listing" %></td>
+                            <td><%= b.guest ? b.guest.username : "Unknown" %> (<%= b.guests %>)</td>
+                            <td><%= fmtDate(b.checkIn) %> → <%= fmtDate(b.checkOut) %><br><small class="text-muted"><%= b.nights %> night(s)</small></td>
+                            <td><%= money(b.totalPrice) %></td>
+                            <td><span class="badge bg-<%= badge[b.status] %>"><%= b.status %></span></td>
+                            <td class="text-nowrap">
+                                <% if (b.status === "pending") { %>
+                                    <form method="POST" action="/bookings/<%= b._id %>/status" class="d-inline">
+                                        <input type="hidden" name="status" value="confirmed">
+                                        <button class="btn btn-sm btn-success">Accept</button>
+                                    </form>
+                                    <form method="POST" action="/bookings/<%= b._id %>/status" class="d-inline">
+                                        <input type="hidden" name="status" value="declined">
+                                        <button class="btn btn-sm btn-outline-danger">Decline</button>
+                                    </form>
+                                <% } %>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+
+    <h4>Your listings</h4>
+    <% if (listings.length === 0) { %>
+        <p class="text-muted">You haven't listed anything yet. <a href="/listings/new">Add your first listing</a>.</p>
+    <% } %>
+    <div class="list-group mb-5">
+        <% for (let l of listings) { %>
+            <div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <b><%= l.title %></b>
+                    <div class="text-muted small"><%= l.location %>, <%= l.country %> · <%= money(l.price) %> / night</div>
+                </div>
+                <div>
+                    <a href="/listings/<%= l._id %>" class="btn btn-sm btn-outline-secondary">View</a>
+                    <a href="/listings/<%= l._id %>/edit" class="btn btn-sm btn-outline-dark">Edit</a>
+                </div>
+            </div>
+        <% } %>
+    </div>
+</div>

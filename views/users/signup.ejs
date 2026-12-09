@@ -1,0 +1,82 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="auth-shell">
+    <%- include("../includes/auth-art.ejs", { heading: "Host a stay. Or find one." }) %>
+
+    <main class="auth-panel">
+        <a href="/listings" class="auth-brand-mobile d-lg-none"><i class="fa-solid fa-bed"></i> wanderlust</a>
+
+        <div class="auth-card">
+            <%- flashHtml %>
+
+            <h1 class="auth-title">Create your account</h1>
+            <p class="auth-sub">It takes less than a minute.</p>
+
+            <form action="/signup" method="POST" class="needs-validation" id="authForm" novalidate>
+                <fieldset class="role-pick">
+                    <legend class="auth-legend">I want to</legend>
+
+                    <label class="role-opt">
+                        <input type="radio" name="role" value="guest" checked>
+                        <span class="role-box">
+                            <i class="fa-solid fa-suitcase-rolling"></i>
+                            <b>Book stays</b>
+                            <small>Guest account</small>
+                        </span>
+                    </label>
+
+                    <label class="role-opt">
+                        <input type="radio" name="role" value="host">
+                        <span class="role-box">
+                            <i class="fa-solid fa-house"></i>
+                            <b>List my property</b>
+                            <small>Host account</small>
+                        </span>
+                    </label>
+                </fieldset>
+
+                <div class="form-floating mb-3">
+                    <input type="text" class="form-control" id="username" name="username" placeholder="Username" autocomplete="username" required>
+                    <label for="username">Username</label>
+                    <div class="invalid-feedback">Choose a username.</div>
+                </div>
+
+                <div class="form-floating mb-3">
+                    <input type="email" class="form-control" id="email" name="email" placeholder="Email" autocomplete="email" required>
+                    <label for="email">Email</label>
+                    <div class="invalid-feedback">Enter a valid email address.</div>
+                </div>
+
+                <div class="form-floating mb-3 pw-wrap">
+                    <input type="password" class="form-control" id="password" name="password" placeholder="Password" autocomplete="new-password" required>
+                    <label for="password">Password</label>
+                    <button type="button" class="pw-toggle" data-toggle-pw="password" aria-label="Show password"><i class="fa-regular fa-eye"></i></button>
+                    <div class="invalid-feedback">Enter a password.</div>
+                </div>
+
+                <button class="auth-submit" type="submit">Create account</button>
+            </form>
+
+            <p class="auth-switch">Already have an account? <a href="/login">Log in</a></p>
+        </div>
+    </main>
+</div>
+
+<script>
+    document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const input = document.getElementById(btn.dataset.togglePw);
+            const show = input.type === "password";
+            input.type = show ? "text" : "password";
+            btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+            btn.innerHTML = show ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+        });
+    });
+
+    const authForm = document.getElementById("authForm");
+    authForm.addEventListener("submit", () => {
+        if (authForm.checkValidity()) {
+            authForm.querySelector(".auth-submit").classList.add("is-loading");
+        }
+    });
+</script>

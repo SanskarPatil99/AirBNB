@@ -1,0 +1,41 @@
+<% layout("/layouts/boilerplate") %>
+<% const badge = { pending: "warning text-dark", confirmed: "success", declined: "danger", cancelled: "secondary" }; %>
+
+<div class="mt-4">
+    <h2 class="mb-3">My bookings</h2>
+
+    <% if (bookings.length === 0) { %>
+        <div class="alert alert-light border">
+            You haven't booked anything yet. <a href="/listings">Explore stays</a>.
+        </div>
+    <% } %>
+
+    <% for (let b of bookings) { %>
+        <div class="booking-card mb-3">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
+                <div>
+                    <h5 class="mb-1">
+                        <% if (b.listing) { %>
+                            <a href="/listings/<%= b.listing._id %>" class="text-dark"><%= b.listing.title %></a>
+                        <% } else { %>
+                            Listing no longer available
+                        <% } %>
+                    </h5>
+                    <div class="text-muted">
+                        <%= fmtDate(b.checkIn) %> → <%= fmtDate(b.checkOut) %>
+                        · <%= b.nights %> night(s) · <%= b.guests %> guest(s)
+                    </div>
+                    <div class="fw-bold mt-1"><%= money(b.totalPrice) %></div>
+                </div>
+                <div class="text-end">
+                    <span class="badge bg-<%= badge[b.status] %> mb-2"><%= b.status %></span>
+                    <% if (b.status === "pending" || b.status === "confirmed") { %>
+                        <form method="POST" action="/bookings/<%= b._id %>/cancel">
+                            <button class="btn btn-sm btn-outline-danger" onclick="return confirm('Cancel this booking?')">Cancel</button>
+                        </form>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    <% } %>
+</div>

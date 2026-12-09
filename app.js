@@ -3,12 +3,20 @@ const app = express();
 const mongoose = require("mongoose");
 const Listing = require("./models/listings.js");
 const Review = require("./models/review.js");
+const Booking = require("./models/booking.js");
+const Notification = require("./models/notification.js");
 const path = require("path");
 const methodOverride = require("method-override");
 const ejsMate = require("ejs-mate");
 const session = require("express-session");
 const flash = require("connect-flash");
 const { listingSchema } = require("./schema.js");
+const passport = require("passport");
+const LocalStrategy = require("passport-local");
+const User = require("./models/User.js");
+const userRouter = require("./routes/user.js");
+const bookingRouter = require("./routes/booking.js");
+const { isLoggedIn, isHost, isGuest, isOwner } = require("./middleware.js");
 
 const MONGO_URL = "mongodb://127.0.0.1:27017/wanderlust";
 
@@ -48,7 +56,6 @@ function validateListing(req, res, next) {
     next();
 }
 
-// Flash helpers: build Bootstrap alert HTML (messages are escaped)
 function escapeHtml(str) {
     return String(str)
         .replace(/&/g, "&amp;")
@@ -79,7 +86,7 @@ app.set("views", path.join(__dirname, "views"));
 app.use(express.static(path.join(__dirname, "/public")));
 
 // ===============================
-// Middleware (order matters: session -> flash -> locals -> routes)
+// Middleware (order matters: session -> flash -> passport -> locals -> routes)
 // ===============================
 app.use(express.urlencoded({ extended: true }));
 app.use(methodOverride("_method"));
@@ -98,40 +105,80 @@ const sessionOptions = {
 app.use(session(sessionOptions));
 app.use(flash());
 
-// Makes `flashHtml` available in every EJS file
+app.use(passport.initialize());
+app.use(passport.session());
+passport.use(new LocalStrategy(User.authenticate()));
+
+passport.serializeUser(User.serializeUser());
+passport.deserializeUser(User.deserializeUser());
+
+// Available in every EJS file
 app.use((req, res, next) => {
     res.locals.flashHtml =
         buildAlerts(req.flash("success"), "success") +
         buildAlerts(req.flash("error"), "danger");
+    res.locals.currUser = req.user;
+    res.locals.fmtDate = (d) =>
+        new Date(d).toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC",
+        });
+    res.locals.money = (n) => "₹" + Number(n).toLocaleString("en-IN");
     next();
 });
+
+// Unread notification count for the navbar bell
+app.use(wrapAsync(async (req, res, next) => {
+    res.locals.unreadCount = req.user
+        ? await Notification.countDocuments({ user: req.user._id, read: false })
+        : 0;
+    next();
+}));
 
 // ===============================
 // Routes
 // ===============================
 app.get("/", (req, res) => {
-    res.send("Hi, I am Root");
+    res.redirect("/listings");
 });
+
+// Auth + profile
+app.use("/", userRouter);
+
+// Bookings, host dashboard, notifications
+app.use("/", bookingRouter);
 
 // ---------- Listings ----------
 app.get("/listings", wrapAsync(async (req, res) => {
-    const allListings = await Listing.find({});
-    res.render("listings/index.ejs", { allListings });
+    const { q } = req.query;
+    let filter = {};
+    if (q && q.trim()) {
+        const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+        filter = { $or: [{ title: rx }, { location: rx }, { country: rx }] };
+    }
+    const allListings = await Listing.find(filter);
+   res.render("listings/index.ejs", { allListings, q: q || "" });
 }));
 
-app.get("/listings/new", (req, res) => {
+// Only hosts can add listings
+app.get("/listings/new", isLoggedIn, isHost, (req, res) => {
     res.render("listings/new.ejs");
 });
 
-app.post("/listings", validateListing, wrapAsync(async (req, res) => {
+app.post("/listings", isLoggedIn, isHost, validateListing, wrapAsync(async (req, res) => {
     const listing = new Listing(req.body.listing);
+    listing.owner = req.user._id;
     await listing.save();
     req.flash("success", "New listing created!");
-    res.redirect("/listings");
+    res.redirect("/host/dashboard");
 }));
 
 app.get("/listings/:id", wrapAsync(async (req, res) => {
-    const listing = await Listing.findById(req.params.id).populate("reviews");
+    const listing = await Listing.findById(req.params.id)
+        .populate("reviews")
+        .populate("owner");
     if (!listing) {
         req.flash("error", "Listing you requested does not exist!");
         return res.redirect("/listings");
@@ -139,38 +186,32 @@ app.get("/listings/:id", wrapAsync(async (req, res) => {
     res.render("listings/show.ejs", { listing });
 }));
 
-app.get("/listings/:id/edit", wrapAsync(async (req, res) => {
+// Only the listing's owner can edit or delete
+app.get("/listings/:id/edit", isLoggedIn, isOwner, wrapAsync(async (req, res) => {
     const listing = await Listing.findById(req.params.id);
-    if (!listing) {
-        req.flash("error", "Listing you requested does not exist!");
-        return res.redirect("/listings");
-    }
     res.render("listings/edit.ejs", { listing });
 }));
 
-app.put("/listings/:id", validateListing, wrapAsync(async (req, res) => {
+app.put("/listings/:id", isLoggedIn, isOwner, validateListing, wrapAsync(async (req, res) => {
     const { id } = req.params;
-    const updated = await Listing.findByIdAndUpdate(
-        id,
-        req.body.listing,
-        { new: true, runValidators: true }
-    );
-    if (!updated) {
-        req.flash("error", "Listing you requested does not exist!");
-        return res.redirect("/listings");
-    }
+    await Listing.findByIdAndUpdate(id, req.body.listing, {
+        new: true,
+        runValidators: true,
+    });
     req.flash("success", "Listing updated!");
     res.redirect(`/listings/${id}`);
 }));
 
-app.delete("/listings/:id", wrapAsync(async (req, res) => {
-    await Listing.findByIdAndDelete(req.params.id);
+app.delete("/listings/:id", isLoggedIn, isOwner, wrapAsync(async (req, res) => {
+    const { id } = req.params;
+    await Listing.findByIdAndDelete(id);
+    await Booking.deleteMany({ listing: id });
     req.flash("success", "Listing deleted!");
-    res.redirect("/listings");
+    res.redirect("/host/dashboard");
 }));
 
-// ---------- Reviews ----------
-app.post("/listings/:id/reviews", wrapAsync(async (req, res) => {
+// ---------- Reviews (guests write, the listing's host can remove) ----------
+app.post("/listings/:id/reviews", isLoggedIn, isGuest, wrapAsync(async (req, res) => {
     const listing = await Listing.findById(req.params.id);
     if (!listing) {
         req.flash("error", "Listing you requested does not exist!");
@@ -187,7 +228,7 @@ app.post("/listings/:id/reviews", wrapAsync(async (req, res) => {
     res.redirect(`/listings/${listing._id}`);
 }));
 
-app.delete("/listings/:id/reviews/:reviewId", wrapAsync(async (req, res) => {
+app.delete("/listings/:id/reviews/:reviewId", isLoggedIn, isOwner, wrapAsync(async (req, res) => {
     const { id, reviewId } = req.params;
 
     await Listing.findByIdAndUpdate(id, { $pull: { reviews: reviewId } });
@@ -195,23 +236,6 @@ app.delete("/listings/:id/reviews/:reviewId", wrapAsync(async (req, res) => {
 
     req.flash("success", "Review deleted!");
     res.redirect(`/listings/${id}`);
-}));
-
-// ---------- Test ----------
-app.get("/testlisting", wrapAsync(async (req, res) => {
-    const sampleListing = new Listing({
-        title: "My New Villa",
-        description: "By the beach",
-        image: {
-            filename: "testimage",
-            url: "https://images.unsplash.com/photo-1552733407-5d5c46c3bb3b?auto=format&fit=crop&w=800&q=60"
-        },
-        price: 1200,
-        location: "Baga, Goa",
-        country: "India"
-    });
-    await sampleListing.save();
-    res.send("Successful testing");
 }));
 
 // ===============================

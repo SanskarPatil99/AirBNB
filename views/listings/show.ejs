@@ -1,249 +1,120 @@
-<% layout("layouts/boilerplate") %>
-
-<style>
-    .listing-container {
-        max-width: 700px;
-        margin: 30px auto;
-        padding: 20px;
-        font-family: Arial, Helvetica, sans-serif;
-        color: #333;
-    }
-
-    .listing-container h1 {
-        text-align: center;
-        margin-bottom: 20px;
-        color: #222;
-    }
-
-    .listing-image {
-        width: 100%;
-        max-height: 450px;
-        object-fit: cover;
-        border-radius: 12px;
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
-    }
-
-    .listing-container h2 {
-        margin-top: 20px;
-        font-size: 1.8rem;
-        color: #ff385c;
-    }
-
-    .listing-details {
-        list-style: none;
-        padding: 0;
-        margin: 20px 0;
-    }
-
-    .listing-details li {
-        padding: 10px 0;
-        border-bottom: 1px solid #eee;
-        font-size: 1.05rem;
-    }
-
-    .listing-details li strong {
-        display: inline-block;
-        width: 120px;
-        color: #555;
-    }
-
-    .actions {
-        margin-top: 30px;
-        text-align: center;
-    }
-
-    .btn {
-        display: inline-block;
-        padding: 10px 22px;
-        margin: 8px;
-        border: none;
-        border-radius: 8px;
-        font-size: 1rem;
-        cursor: pointer;
-        text-decoration: none;
-        transition: opacity 0.2s ease;
-    }
-
-    .btn:hover {
-        opacity: 0.85;
-    }
-
-    .btn-edit {
-        background-color: #222;
-        color: #fff;
-    }
-
-    .btn-delete {
-        background-color: #ff385c;
-        color: #fff;
-    }
-
-    .btn-small {
-        padding: 5px 12px;
-        font-size: 0.85rem;
-        margin: 5px 0 0;
-    }
-
-    .back-link {
-        display: block;
-        text-align: center;
-        margin-top: 25px;
-        color: #ff385c;
-        text-decoration: none;
-        font-weight: bold;
-    }
-
-    .back-link:hover {
-        text-decoration: underline;
-    }
-
-    /* Reviews */
-    .review-section {
-        margin-top: 30px;
-    }
-
-    .review-section h3 {
-        margin-bottom: 15px;
-        color: #222;
-    }
-
-    .form-group {
-        margin-bottom: 15px;
-    }
-
-    .form-group label {
-        display: block;
-        margin-bottom: 6px;
-        font-weight: bold;
-        color: #555;
-    }
-
-    .form-group textarea {
-        width: 100%;
-        padding: 10px;
-        border: 1px solid #ccc;
-        border-radius: 8px;
-        font-family: inherit;
-        font-size: 1rem;
-        box-sizing: border-box;
-    }
-
-    .review-card {
-        padding: 12px 15px;
-        margin-bottom: 12px;
-        border: 1px solid #eee;
-        border-radius: 8px;
-    }
-
-    .review-rating {
-        color: #ff385c;
-        font-weight: bold;
-        margin: 0 0 6px;
-    }
-</style>
+<% layout("/layouts/boilerplate") %>
+<%
+  const isOwner = currUser && listing.owner && listing.owner._id.equals(currUser._id);
+  const isHostUser = currUser && currUser.role === "host";
+  const today = new Date().toISOString().split("T")[0];
+%>
 
 <div class="listing-container">
+    <h1><%= listing.title %></h1>
 
-    <h1>Listing Details</h1>
+    <% if (listing.image && listing.image.url) { %>
+        <img src="<%= listing.image.url %>" alt="<%= listing.title %>" class="listing-image">
+    <% } %>
 
-    <img
-        src="<%= listing.image.url %>"
-        alt="listing image"
-        class="listing-image"
-    >
-
-    <h2><%= listing.title %></h2>
+    <h2><%= money(listing.price) %> <small class="text-muted fs-6">/ night</small></h2>
 
     <ul class="listing-details">
-        <li><strong>Description:</strong> <%= listing.description %></li>
-        <li><strong>Price:</strong> ₹<%= listing.price %></li>
-        <li><strong>Location:</strong> <%= listing.location %></li>
-        <li><strong>Country:</strong> <%= listing.country %></li>
+        <li><strong>Hosted by</strong><span><%= listing.owner ? listing.owner.username : "Wanderlust" %></span></li>
+        <li><strong>Description</strong><span><%= listing.description %></span></li>
+        <li><strong>Location</strong><span><%= listing.location %></span></li>
+        <li><strong>Country</strong><span><%= listing.country %></span></li>
     </ul>
 
-    <hr>
+    <% if (isOwner) { %>
+        <div class="actions">
+            <a href="/listings/<%= listing._id %>/edit" class="listing-btn listing-btn-edit">Edit</a>
+            <form method="POST" action="/listings/<%= listing._id %>?_method=DELETE" class="d-inline">
+                <button class="listing-btn listing-btn-delete" onclick="return confirm('Delete this listing and its bookings?')">Delete</button>
+            </form>
+        </div>
+    <% } %>
 
-    <div class="actions">
-        <!-- EDIT -->
-        <a href="/listings/<%= listing._id %>/edit" class="btn btn-edit">
-            EDIT THIS LISTING
-        </a>
-
-        <!-- DELETE -->
-        <form
-            method="POST"
-            action="/listings/<%= listing._id %>?_method=DELETE"
-            style="display: inline;"
-        >
-            <button type="submit" class="btn btn-delete">
-                DELETE THIS LISTING
-            </button>
-        </form>
-    </div>
-
-    <hr>
-
-    <!-- REVIEW FORM -->
-    <div class="review-section">
-        <h3>Leave a Review</h3>
-
-        <form method="POST" action="/listings/<%= listing._id %>/reviews">
-            <div class="form-group">
-                <label for="rating">Rating</label>
-                <input
-                    type="range"
-                    id="rating"
-                    name="review[rating]"
-                    min="1"
-                    max="5"
-                    value="3"
-                    oninput="document.getElementById('ratingValue').textContent = this.value"
-                >
-                <span id="ratingValue">3</span> / 5
-            </div>
-
-            <div class="form-group">
-                <label for="comment">Comment</label>
-                <textarea
-                    id="comment"
-                    name="review[comment]"
-                    rows="4"
-                    placeholder="Share your experience..."
-                    required
-                ></textarea>
-            </div>
-
-            <button type="submit" class="btn btn-edit">Submit Review</button>
-        </form>
-    </div>
-
-    <hr>
-
-    <!-- ALL REVIEWS -->
-    <div class="review-section">
-        <h3>All Reviews</h3>
-
-        <% if (listing.reviews.length === 0) { %>
-            <p>No reviews yet. Be the first to review!</p>
+    <!-- Booking -->
+    <div class="booking-card mt-4">
+        <% if (!currUser) { %>
+            <h5>Book this stay</h5>
+            <p class="mb-3">Log in with a Guest account to send a booking request.</p>
+            <a href="/login" class="btn btn-danger">Log in to book</a>
+        <% } else if (isHostUser) { %>
+            <h5>Book this stay</h5>
+            <p class="mb-0 text-muted">You're logged in as a Host. Hosts manage listings and can't book. Use a Guest account to book stays.</p>
+        <% } else if (!listing.owner) { %>
+            <h5>Book this stay</h5>
+            <p class="mb-0 text-muted">This listing has no host yet, so it can't be booked.</p>
+        <% } else { %>
+            <h5><%= money(listing.price) %> <small class="text-muted">/ night</small></h5>
+            <form action="/listings/<%= listing._id %>/book" method="POST" class="needs-validation" novalidate>
+                <div class="row g-2">
+                    <div class="col-sm-4">
+                        <label for="checkIn" class="form-label">Check-in</label>
+                        <input type="date" id="checkIn" name="checkIn" class="form-control" min="<%= today %>" required>
+                    </div>
+                    <div class="col-sm-4">
+                        <label for="checkOut" class="form-label">Check-out</label>
+                        <input type="date" id="checkOut" name="checkOut" class="form-control" min="<%= today %>" required>
+                    </div>
+                    <div class="col-sm-4">
+                        <label for="guests" class="form-label">Guests</label>
+                        <input type="number" id="guests" name="guests" class="form-control" min="1" max="20" value="1" required>
+                    </div>
+                </div>
+                <button class="btn btn-danger w-100 mt-3">Request to book</button>
+                <p class="small text-muted mt-2 mb-0">You won't be charged now. The host will confirm your request.</p>
+            </form>
         <% } %>
+    </div>
 
-        <% for (let review of listing.reviews) { %>
+    <!-- Reviews -->
+    <hr class="my-4">
+    <h4>Reviews</h4>
+
+    <% if (currUser && !isHostUser) { %>
+        <form action="/listings/<%= listing._id %>/reviews" method="POST" class="needs-validation mb-4" novalidate>
+            <div class="mb-3">
+                <label for="rating" class="form-label">Rating</label>
+                <input type="range" min="1" max="5" value="5" id="rating" name="review[rating]" class="form-range">
+            </div>
+            <div class="mb-3">
+                <label for="comment" class="form-label">Comment</label>
+                <textarea id="comment" name="review[comment]" rows="3" class="form-control" required></textarea>
+                <div class="invalid-feedback">Please add a comment.</div>
+            </div>
+            <button class="btn btn-outline-dark">Submit review</button>
+        </form>
+    <% } else if (!currUser) { %>
+        <p class="text-muted"><a href="/login">Log in</a> as a guest to leave a review.</p>
+    <% } %>
+
+    <% if (!listing.reviews || listing.reviews.length === 0) { %>
+        <p class="text-muted">No reviews yet.</p>
+    <% } else { %>
+        <% for (let r of listing.reviews) { %>
+            <% const stars = Math.max(0, Math.min(5, Number(r.rating) || 0)); %>
             <div class="review-card">
-                <p class="review-rating">★ <%= review.rating %> / 5</p>
-                <p><%= review.comment %></p>
-
-                <form
-                    method="POST"
-                    action="/listings/<%= listing._id %>/reviews/<%= review._id %>?_method=DELETE"
-                >
-                    <button type="submit" class="btn btn-delete btn-small">Delete</button>
-                </form>
+                <div class="text-warning"><%= "★".repeat(stars) + "☆".repeat(5 - stars) %></div>
+                <p class="mb-1"><%= r.comment %></p>
+                <% if (isOwner) { %>
+                    <form method="POST" action="/listings/<%= listing._id %>/reviews/<%= r._id %>?_method=DELETE">
+                        <button class="btn btn-sm btn-outline-danger">Remove</button>
+                    </form>
+                <% } %>
             </div>
         <% } %>
-    </div>
+    <% } %>
 
-    <a href="/listings" class="back-link">
-        ← BACK TO ALL LISTINGS
-    </a>
-
+    <a href="/listings" class="back-link">← Back to all listings</a>
 </div>
+
+<script>
+    const ci = document.getElementById("checkIn");
+    const co = document.getElementById("checkOut");
+    if (ci && co) {
+        ci.addEventListener("change", () => {
+            if (ci.value) {
+                co.min = ci.value;
+                if (co.value && co.value <= ci.value) co.value = "";
+            }
+        });
+    }
+</script>
